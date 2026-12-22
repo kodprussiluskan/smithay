@@ -169,6 +169,17 @@ where
                 let surface = &data.wl_surface;
                 let shell = &data.wm_base;
 
+                if parent_surface
+                    .as_ref()
+                    .is_some_and(|parent| descends_from(parent, surface))
+                {
+                    shell.post_error(
+                        xdg_wm_base::Error::InvalidPopupParent,
+                        "a popup can't be its own ancestor",
+                    );
+                    return;
+                }
+
                 let attributes = XdgPopupSurfaceRoleAttributes {
                     parent: parent_surface,
                     server_pending: Some(PopupState {
@@ -330,6 +341,24 @@ where
             _ => unreachable!(),
         }
     }
+}
+
+/// Returns true if following popup parents from `surface` reaches `ancestor`, or if they are the same.
+fn descends_from(surface: &wl_surface::WlSurface, ancestor: &wl_surface::WlSurface) -> bool {
+    let mut next = Some(surface.clone());
+    while let Some(surface) = next {
+        if surface == *ancestor {
+            return true;
+        }
+
+        next = compositor::with_states(&surface, |states| {
+            let popup = states.data_map.get::<XdgPopupSurfaceData>()?;
+            let parent = popup.lock().unwrap().parent.clone();
+            parent
+        });
+    }
+
+    false
 }
 
 /// User data of xdg toplevel surface
