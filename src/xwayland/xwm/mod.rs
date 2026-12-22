@@ -963,6 +963,23 @@ impl X11Wm {
         order: impl Iterator<Item = &'a W>,
         direction: StackingDirection,
     ) -> Result<(), ConnectionError> {
+        let order: Vec<&'a W> = order.collect();
+        let position = |relatable: &&'a W| {
+            self.client_list_stacking.iter().position(|id| {
+                self.windows
+                    .iter()
+                    .any(|window| window.window_id() == *id && relatable.is_window(window))
+            })
+        };
+        let positions: Vec<usize> = order.iter().filter_map(position).collect();
+        if !positions
+            .windows(2)
+            .any(|pair| direction.pos_comparator(pair[1], pair[0]))
+        {
+            // Grabbing the server stalls every X11 client, so don't when nothing moves.
+            return Ok(());
+        }
+
         let _guard = scopeguard::guard((), |_| {
             let _ = self.conn.ungrab_server();
             let _ = self.conn.flush();
