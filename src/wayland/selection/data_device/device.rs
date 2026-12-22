@@ -69,7 +69,12 @@ where
             } => {
                 let serial = Serial::from(serial);
                 if let Some(pointer) = seat.get_pointer() {
-                    if pointer.has_grab(serial) {
+                    let pressed_origin = pointer
+                        .grab_start_data()
+                        .and_then(|data| data.focus)
+                        .is_some_and(|(focus, _)| focus.same_client_as(&origin.id()));
+                    // Another client can guess the serial, so the press must be on one of its surfaces.
+                    if pointer.has_grab(serial) && pressed_origin {
                         if let Some(ref icon) = icon {
                             if compositor::give_role(icon, DND_ICON_ROLE).is_err() {
                                 resource.post_error(
@@ -92,7 +97,12 @@ where
                     }
                 }
                 if let Some(touch) = seat.get_touch() {
-                    if touch.has_grab(serial) {
+                    let pressed_origin = touch
+                        .grab_start_data()
+                        .and_then(|data| data.focus)
+                        .is_some_and(|(focus, _)| focus.same_client_as(&origin.id()));
+                    // Another client can guess the serial, so the press must be on one of its surfaces.
+                    if touch.has_grab(serial) && pressed_origin {
                         if let Some(ref icon) = icon {
                             if compositor::give_role(icon, DND_ICON_ROLE).is_err() {
                                 resource.post_error(
